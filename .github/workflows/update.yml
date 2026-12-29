@@ -1,0 +1,26 @@
+name: Update
+# Results come once a day (about 05:15 UTC), prices every three hours, managers with them.
+on:
+  schedule: [{cron: "20 6,9,12,15,18,21 * * *"}]
+  workflow_dispatch: {}
+permissions: {contents: write, pages: write, id-token: write}
+concurrency: {group: hub, cancel-in-progress: false}
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    environment: {name: github-pages}
+    steps:
+      - uses: actions/checkout@v4
+      - run: |
+          git clone -q --depth 1 https://github.com/oladeeayo/open-matchday /tmp/om
+          git clone -q --depth 1 https://github.com/datasets/football-datasets /tmp/fd
+          curl -fsS -A 'Mozilla/5.0' https://fantasy.premierleague.com/api/bootstrap-static/ | gzip > /tmp/fpl.json.gz || rm -f /tmp/fpl.json.gz
+          mkdir -p data && python3 scripts/build.py /tmp/om /tmp/fd /tmp/fpl.json.gz
+          python3 scripts/odds.py read /tmp/raw.json && python3 scripts/odds.py merge /tmp/raw.json
+          python3 scripts/injuries.py
+          sed -i "s/?v=[0-9]*/?v=$(date +%s)/g" index.html
+          mkdir -p _site && cp -r index.html app.js style.css theme.css soccer.css propkit.js propkit.css assets data _site/
+          git config user.name soccer-hub-bot; git config user.email actions@users.noreply.github.com
+          git add state && git commit -qm "Prices $(date -u +'%F %H:%M UTC')" && git pull -q --rebase --autostash && git push -q || true
+      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/deploy-pages@v4
