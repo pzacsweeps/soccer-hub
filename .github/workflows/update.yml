@@ -23,6 +23,8 @@ jobs:
           mkdir -p data && python3 scripts/build.py /tmp/om /tmp/fd /tmp/fpl.json.gz
           python3 scripts/odds.py read /tmp/raw.json && python3 scripts/odds.py merge /tmp/raw.json
           python3 scripts/injuries.py
+          python3 scripts/transfers.py soccer || echo transfers not updated
+          cp state/roster.json state/transfers.json data/ || true
           python3 scripts/auto.py --kick; python3 scripts/auto.py --mark "${{ steps.c.outputs.due }}"
           sed -i "s/?v=[0-9]*/?v=$(date +%s)/g" index.html
           mkdir -p _site && cp -r index.html app.js style.css theme.css soccer.css propkit.js propkit.css assets data _site/
